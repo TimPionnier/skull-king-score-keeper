@@ -406,3 +406,55 @@ test("les règles s'ouvrent depuis les réglages et se referment", async ({ page
   await page.mouse.click(5, 5);
   await expect(rules).toHaveCount(0);
 });
+
+test("extension Skull King : 7 (−5), 8 (+5), Second, Casier, Mary Throne, verrouillés sans pli", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: /^Retirer Keryan/ }).click();
+  for (const [i, name] of PLAYERS.entries()) await page.getByLabel(`Nom du pirate ${i + 1}`).fill(name);
+  await page.getByRole("button", { name: /Extension Skull King/ }).click();
+  await page.getByRole("button", { name: /Hisser les voiles/ }).click();
+  await page.getByRole("dialog", { name: /Yo-Ho-Ho/ }).click();
+
+  // Manche 1 : Alice parie 1 et gagne le pli ; Bob et Charlie parient 0.
+  await page.getByRole("button", { name: "Plus 1 · pari de Alice", exact: true }).click();
+  await page.getByRole("button", { name: /Bloquer les paris/ }).click();
+  await page.getByRole("button", { name: "Plus 1 · plis de Alice", exact: true }).click();
+
+  // Sans pli gagné ni Butin, aucune carte de l'extension ne peut être saisie : le bouton Bonus est verrouillé.
+  await expect(page.getByRole("button", { name: "Bonus de Bob" })).toBeDisabled();
+
+  // Alice : 8 (+5), Second (+30), Casier avec 2 léviathans (+40), Mary Throne comme Pirate (+30) et un 7 (−5).
+  await page.getByRole("button", { name: "Bonus de Alice" }).click();
+  const sheet = page.getByRole("dialog", { name: "Bonus de la manche" });
+  const plus = (label, times) => bump(sheet, label, times);
+  await plus("Plus 1 · 8 de l'extension remporté", 1);
+  await plus("Plus 1 · 7 de l'extension remporté", 1);
+  await plus("Plus 1 · Second capturé par le Skull King ou une Sirène", 1);
+  await plus("Plus 1 · Léviathan détruit (Casier de Davy Jones)", 2);
+  await plus("Plus 1 · Pirate capturé par le Skull King", 1);
+  await expect(sheet).toContainText("+120"); // 20 + 5 + 30 + 40 + 30 − 5
+  await sheet.getByRole("button", { name: "Terminé" }).click();
+
+  await page.getByRole("button", { name: /Valider la manche/ }).click();
+  const summary = page.getByRole("dialog", { name: "Résultats de la manche" });
+  const row = (name) => summary.locator("div.rounded-\\[14px\\]").filter({ hasText: name });
+  await expect(row("Alice")).toContainText("+120");
+  await expect(row("Alice")).toContainText("7 −5");
+  await expect(row("Bob")).toContainText("+10");
+});
+
+test("sans l'extension, aucune carte de l'extension n'apparaît dans les bonus", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: /Hisser les voiles/ }).click();
+  await page.getByRole("dialog", { name: /Yo-Ho-Ho/ }).click();
+  await page.getByRole("button", { name: /Bloquer les paris/ }).click();
+  await page.getByRole("button", { name: "Plus 1 · plis de Tim", exact: true }).click();
+  await page.getByRole("button", { name: "Bonus de Tim" }).click();
+  const sheet = page.getByRole("dialog", { name: "Bonus de la manche" });
+  await expect(sheet.getByText("7 de l'extension remporté")).toHaveCount(0);
+  await expect(sheet.getByText("Casier de Davy Jones")).toHaveCount(0);
+});

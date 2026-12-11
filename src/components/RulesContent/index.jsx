@@ -1,4 +1,4 @@
-import { Coins, Flame, Skull, Swords, Target, Waves } from "lucide-react";
+import { Coins, Flame, PackagePlus, Skull, Swords, Target, Waves } from "lucide-react";
 
 const SECTIONS = [
   {
@@ -63,6 +63,22 @@ const SECTIONS = [
       ["Flambeur (Rascal de Roatán)", "Son détenteur mise 0, 10 ou 20 points : gagnés si son pari est exact, perdus sinon."],
       ["Harry le Géant", "Après le dernier pli, son détenteur peut modifier son pari de 1 en plus ou en moins. La carte est unique : un seul joueur la détient."],
       ["Autres pouvoirs", "Les autres pirates ont des effets de jeu qui ne changent pas le décompte."],
+    ],
+  },
+  {
+    title: "Extension Skull King",
+    Icon: PackagePlus,
+    accent: "#A78BFA",
+    items: [
+      ["7 et 8", "Joués comme des cartes de couleur classiques. Le 7 fait perdre 5 points à celui qui le remporte, même si son pari est raté. Le 8 lui en fait gagner 5, seulement si son pari est réussi."],
+      ["0/14", "Joué comme un 14 de couleur, mais ne rapporte aucun bonus."],
+      ["Joker 15", "Prend la couleur choisie (jaune, violet ou vert) ou celle déjà définie. Aucun point."],
+      ["Mary Throne", "Pirate classique : +30 points pour le Skull King qui la capture."],
+      ["Second", "Bat toutes les cartes sauf le Skull King et les Sirènes. Capturé par le Skull King ou une Sirène : +30 points. Il ne rapporte aucun bonus quand il capture."],
+      ["Casier de Davy Jones", "Détruit les léviathans du pli : +20 points par léviathan détruit. Le pli est remporté par la carte la plus forte."],
+      ["Raie tachetée", "La carte la plus basse remporte le pli. Elle annule l'effet du Kraken ou de la Baleine jouée avant elle : ne cochez alors pas de pli perdu."],
+      ["Dernière salve, Supplice de la planche", "Effets de jeu sans impact sur le décompte."],
+      ["Dans l'application", "Les points de l'extension se saisissent dans Bonus de chaque joueur. Avec l'extension, la pioche permet 10 manches jusqu'à 8 joueurs."],
     ],
   },
   {

@@ -16,7 +16,24 @@ export const VARIANTS = [
  * Ce qui exige d'avoir gagné au moins un pli : captures, 14 et pouvoirs de pirate (mise du Flambeur, pari modifié par Harry).
  * L'alliance Butin n'en fait pas partie : celui qui pose le Butin s'allie au gagnant du pli, il peut donc n'en avoir aucun.
  */
-export const TRICK_BONUS = { b14c: 0, b14n: false, mermaid: 0, pirate: 0, skc: false, wager: 0, harry: null };
+export const TRICK_BONUS = {
+  b14c: 0, b14n: false, mermaid: 0, pirate: 0, skc: false, wager: 0, harry: null,
+  seven: 0, eight: 0, second: 0, locker: 0,
+};
+
+/** Extension Skull King (PDF officiel) : points des cartes additionnelles. */
+export const SEVEN_PENALTY = 5;
+export const EIGHT_BONUS = 5;
+export const SECOND_BONUS = 30;
+export const LOCKER_BONUS_PER_LEVIATHAN = 20;
+/** Cartes ajoutées à la pioche : 12 cartes de couleur, joker 15, Mary Throne, Dernière salve, Supplice, Raie, Casier. */
+export const EXPANSION_DECK_CARDS = 18;
+/** Un 7 et un 8 par couleur, noir compris : 4 de chaque au plus. */
+export const EXPANSION_COLOR_CARDS_MAX = 4;
+export const LEVIATHANS_MAX = 3;
+/** 5 pirates + Tigresse + Mary Throne en jeu avec l'extension. */
+export const PIRATES_MAX = 6;
+export const PIRATES_MAX_WITH_EXPANSION = 7;
 
 /** Plis perdus de la manche (extension Léviathans) : une seule carte de chaque, donc au plus 1 pli chacun. */
 export const NO_LOSS = { kraken: false, whale: false };
@@ -37,15 +54,24 @@ export const freshEntries = (players) => Object.fromEntries(players.map((p) => [
 /** Séquence de cartes par manche, plafonnée par la taille de la pioche (7-8 joueurs). */
 export function roundSequence(settings, nPlayers) {
   const v = VARIANTS.find((x) => x.id === settings.variant) ?? VARIANTS[0];
-  const deck = 70 + (settings.loot ? 2 : 0) + (settings.leviathans ? 2 : 0);
+  const deck = 70 + (settings.loot ? 2 : 0) + (settings.leviathans ? 2 : 0) + (settings.expansion ? EXPANSION_DECK_CARDS : 0);
   const cap = Math.floor(deck / Math.max(nPlayers, 1));
   return v.seq.map((c) => Math.min(c, cap));
 }
 
+/** Bonus de l'extension, valables comme les autres captures : pari réussi et au moins un pli. */
+const expansionBonus = (e) =>
+  (e.eight ?? 0) * EIGHT_BONUS + (e.second ?? 0) * SECOND_BONUS + (e.locker ?? 0) * LOCKER_BONUS_PER_LEVIATHAN;
+
 /** Somme des bonus déclarés. Sans pli gagné, aucune carte n'a pu être capturée : seule l'alliance Butin peut compter. */
 export const rawBonus = (e, st) =>
-  (e.tricks > 0 ? e.b14c * 10 + (e.b14n ? 20 : 0) + e.mermaid * 20 + e.pirate * 30 + (e.skc ? 40 : 0) : 0) +
+  (e.tricks > 0
+    ? e.b14c * 10 + (e.b14n ? 20 : 0) + e.mermaid * 20 + e.pirate * 30 + (e.skc ? 40 : 0) + (st.expansion ? expansionBonus(e) : 0)
+    : 0) +
   (st.loot ? e.loot * 20 : 0);
+
+/** Les 7 de l'extension retirent des points à leur vainqueur, que le pari soit réussi ou non. */
+export const sevenPenalty = (e, st) => (st.expansion && e.tricks > 0 ? -(e.seven ?? 0) * SEVEN_PENALTY : 0);
 
 /** Nombre de plis à attribuer : les cartes, moins le pli détruit par le Kraken et celui défaussé par la Baleine blanche. */
 export const expectedTricks = (cards, settings, lost = NO_LOSS) =>
@@ -83,5 +109,6 @@ export function scoreEntry(entry, cards, st) {
     label = `Raté de ${diff}`;
   }
   const wager = st.powers && e.wager && e.tricks > 0 ? (diff === 0 ? e.wager : -e.wager) : 0;
-  return { bet: e.bet, base, bonus, raw, wager, total: base + bonus + wager, hit: diff === 0, diff, label, tone };
+  const penalty = sevenPenalty(e, st);
+  return { bet: e.bet, base, bonus, raw, wager, penalty, total: base + bonus + wager + penalty, hit: diff === 0, diff, label, tone };
 }
