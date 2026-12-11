@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignHarry, expectedTricks, hasHarry, newEntry, rawBonus, roundSequence, scoreEntry, tricksComplete } from "./scoring.js";
+import { EXPANSION_DECK_CARDS, assignHarry, expectedTricks, hasHarry, newEntry, rawBonus, roundSequence, scoreEntry, tricksComplete } from "./scoring.js";
 
 const SK = { scoring: "sk", variant: "classic", loot: false, leviathans: false, powers: false };
 const RASCAL = { ...SK, scoring: "rascal" };
@@ -143,5 +143,55 @@ describe("Cohérence de manche", () => {
   it("partie classique : 10 manches de 1 à 10 cartes ; plafond de pioche à 8 joueurs", () => {
     expect(roundSequence(SK, 3)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(roundSequence(SK, 8).at(-1)).toBe(8);
+  });
+});
+
+describe("Extension Skull King (PDF officiel)", () => {
+  const X = { ...SK, expansion: true };
+  it("8 de l'extension : +5 chacun si le pari est réussi, rien sinon", () => {
+    expect(total({ bet: 1, tricks: 1, eight: 2 }, 4, X)).toBe(20 + 10);
+    expect(total({ bet: 2, tricks: 1, eight: 1 }, 4, X)).toBe(-10);
+  });
+  it("7 de l'extension : −5 chacun, même si le pari est raté", () => {
+    expect(total({ bet: 1, tricks: 1, seven: 1 }, 4, X)).toBe(20 - 5);
+    expect(total({ bet: 2, tricks: 1, seven: 2 }, 4, X)).toBe(-10 - 10);
+    expect(scoreEntry(e({ bet: 2, tricks: 1, seven: 2 }), 4, X).penalty).toBe(-10);
+  });
+  it("7 : le malus s'ajoute au zéro raté (−10 × cartes)", () => {
+    expect(total({ bet: 0, tricks: 1, seven: 1 }, 5, X)).toBe(-50 - 5);
+  });
+  it("Second capturé par le Skull King ou une Sirène : +30 si le pari est réussi", () => {
+    expect(total({ bet: 1, tricks: 1, second: 1 }, 4, X)).toBe(20 + 30);
+    expect(total({ bet: 2, tricks: 1, second: 1 }, 4, X)).toBe(-10);
+  });
+  it("Casier de Davy Jones : +20 par léviathan détruit", () => {
+    expect(total({ bet: 1, tricks: 1, locker: 2 }, 4, X)).toBe(20 + 40);
+  });
+  it("Mary Throne compte comme un Pirate capturé : +30", () => {
+    expect(total({ bet: 1, tricks: 1, pirate: 3 }, 4, X)).toBe(20 + 90);
+  });
+  it("sans plis gagnés, aucune carte de l'extension ne compte", () => {
+    const en = e({ bet: 0, tricks: 0, seven: 1, eight: 1, second: 1, locker: 1 });
+    expect(rawBonus(en, X)).toBe(0);
+    expect(scoreEntry(en, 3, X).penalty).toBe(0);
+    expect(scoreEntry(en, 3, X).total).toBe(30);
+  });
+  it("sans l'extension activée, ces cartes sont ignorées", () => {
+    expect(total({ bet: 1, tricks: 1, seven: 2, eight: 2, second: 1, locker: 1 }, 4, SK)).toBe(20);
+  });
+  it("manche sauvegardée avant l'extension : champs absents traités comme zéro", () => {
+    const old = { bet: 1, tricks: 1, b14c: 0, b14n: false, mermaid: 0, pirate: 0, skc: false, wager: 0, harry: null, loot: 0, cannon: false };
+    expect(scoreEntry(old, 4, X).total).toBe(20);
+  });
+  it("Rascal : les bonus de l'extension suivent la proportion, le malus du 7 reste entier", () => {
+    const R = { ...RASCAL, expansion: true };
+    expect(total({ bet: 2, tricks: 1, eight: 2, seven: 1 }, 4, R)).toBe(20 + 5 - 5);
+    expect(total({ bet: 1, tricks: 1, eight: 2, seven: 1 }, 4, R)).toBe(40 + 10 - 5);
+  });
+  it("pioche : l'extension permet 10 manches complètes jusqu'à 8 joueurs", () => {
+    expect(roundSequence(SK, 8).at(-1)).toBe(8);
+    const seq = roundSequence(X, 8);
+    expect(seq).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(EXPANSION_DECK_CARDS).toBe(18);
   });
 });

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import {
   Anchor, Check, ChevronDown, ChevronLeft, Coins, Compass, Crown, Flame, Gem, Ghost as GhostIcon,
-  BicepsFlexed, Lock, Minus, Plus, RotateCcw, Ship, Skull, Settings, Sparkles, Swords, Target, UserPlus, Waves, X, Fish, Bird, Layers, Palette, Bomb, BookOpen, Pencil, Trophy, Volume2, VolumeX,
+  BicepsFlexed, Lock, Minus, Plus, RotateCcw, Ship, Skull, Settings, Sparkles, Swords, Target, UserPlus, Waves, X, Fish, Bird, Layers, PackagePlus, Palette, Bomb, BookOpen, Pencil, Trophy, Volume2, VolumeX,
 } from "lucide-react";
 import {
   BETS_STEP, HO_FINAL_STEP, HO_STEP, LIGHTNING_FLASH_SECONDS, STORM_STEP, YO_HO_FINISH_MS, YO_HO_SCHEDULE_MS, YO_STEP,
@@ -20,7 +20,7 @@ import {
 } from "./audio.js";
 import { RulesContent } from "./components/RulesContent/index.jsx";
 import { ScoreChart } from "./components/ScoreChart/index.jsx";
-import { VARIANTS, TRICK_BONUS, NO_LOSS, assignHarry, hasHarry, freshEntries, roundSequence, scoreEntry, tricksComplete, expectedTricks } from "./scoring.js";
+import { VARIANTS, TRICK_BONUS, NO_LOSS, EXPANSION_COLOR_CARDS_MAX, LEVIATHANS_MAX, PIRATES_MAX, PIRATES_MAX_WITH_EXPANSION, assignHarry, hasHarry, freshEntries, roundSequence, scoreEntry, tricksComplete, expectedTricks } from "./scoring.js";
 
 /* ═══════════════════════ Données & règles ═══════════════════════ */
 
@@ -44,7 +44,7 @@ const DEFAULT_PLAYERS = [
   { id: "p3", name: "Louis", color: 2, icon: 6 },
   { id: "p4", name: "Keryan", color: 3, icon: 4 },
 ];
-const DEFAULT_SETTINGS = { scoring: "sk", variant: "classic", loot: false, leviathans: false, powers: false };
+const DEFAULT_SETTINGS = { scoring: "sk", variant: "classic", loot: false, leviathans: false, powers: false, expansion: false };
 
 /* ---------- Sauvegarde locale (survit au verrouillage du téléphone / rechargement) ---------- */
 const STORE_KEY = "skull-king:v1";
@@ -471,6 +471,7 @@ function SetupScreen({ players, settings, seq, canResume, crewChangedDuringGame,
     { key: "loot", title: "Cartes Butin", desc: "Alliance : +20 chacun si les deux réussissent.", Icon: Coins, accent: "#F2B544" },
     { key: "leviathans", title: "Kraken & Baleine", desc: "Kraken : 1 pli détruit · Baleine : 1 pli défaussé.", Icon: Waves, accent: "#2DD4BF" },
     { key: "powers", title: "Pouvoirs des pirates", desc: "Flambeur : mise 0, 10 ou 20 · Harry : pari ±1.", Icon: Flame, accent: "#E05168" },
+    { key: "expansion", title: "Extension Skull King", desc: "7 (−5) et 8 (+5), Mary Throne, Second, Casier de Davy Jones.", Icon: PackagePlus, accent: "#A78BFA" },
   ];
   const editP = players.find((p) => p.id === editing);
 
@@ -893,8 +894,8 @@ function TrickRow({ i, p, e, tag, cards, settings, total, free, complete, harryE
           {/* Sans pli gagné, aucune carte capturée : seule l'alliance Butin reste possible. */}
           <motion.button {...press} onClick={onBonus} disabled={e.tricks === 0 && !settings.loot} aria-label={`Bonus de ${p.name}`}
             title={e.tricks === 0 && !settings.loot ? "Aucun pli gagné : pas de bonus" : undefined}
-            className={`flex h-10 flex-none items-center gap-1 rounded-xl px-2.5 text-[14px] font-bold disabled:opacity-30 ${sc.raw > 0 ? "bg-[#0D2E2A] text-[#5EEAD4]" : "bg-[#16213A] text-[#C3CCDD]"} ${FOCUS}`}>
-            <Sparkles size={15} /> {sc.raw > 0 ? `+${sc.raw}` : "Bonus"}
+            className={`flex h-10 flex-none items-center gap-1 rounded-xl px-2.5 text-[14px] font-bold disabled:opacity-30 ${sc.raw > 0 ? "bg-[#0D2E2A] text-[#5EEAD4]" : sc.penalty < 0 ? "bg-[#3A1420] text-[#FF9AAA]" : "bg-[#16213A] text-[#C3CCDD]"} ${FOCUS}`}>
+            <Sparkles size={15} /> {sc.raw > 0 ? `+${sc.raw}` : sc.penalty < 0 ? signed(sc.penalty) : "Bonus"}
           </motion.button>
           <div className="flex w-[84px] flex-none items-baseline justify-end gap-1 tabular-nums">
             <motion.span key={sc.total} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className={`text-[21px] font-extrabold ${complete ? ptsColor(sc.total) : "text-[#6F7C96]"}`}>{signed(sc.total)}</motion.span>
@@ -911,10 +912,16 @@ function BonusSheet({ p, e, cards, settings, total, setEntry, onClose }) {
   const noTrick = e.tricks === 0; // aucune capture possible : seule l'alliance Butin reste saisissable
   const seg = (on, danger) => (on ? (danger ? "border-[#E05168] bg-[#3A1420] text-[#FFB3BF]" : "border-[#F2B544] bg-[#2A2112] text-[#FCE7B8]") : "border-[#1E2A43] bg-[#0E1626] text-[#C3CCDD]");
   const rows = [
-    ["b14c", "14 de couleur", "+10 chacun · vert, violet, jaune", 3],
+    ["b14c", "14 de couleur", settings.expansion ? "+10 chacun · vert, violet, jaune · pas le 0/14" : "+10 chacun · vert, violet, jaune", 3],
     ["mermaid", "Sirène capturée par un Pirate", "+20 chacune", 2],
-    ["pirate", "Pirate capturé par le Skull King", "+30 chacun (Tigresse incluse)", 6],
+    ["pirate", "Pirate capturé par le Skull King", settings.expansion ? "+30 chacun (Tigresse et Mary Throne incluses)" : "+30 chacun (Tigresse incluse)", settings.expansion ? PIRATES_MAX_WITH_EXPANSION : PIRATES_MAX],
     ...(settings.loot ? [["loot", "Alliance Butin réussie", "+20 chacune · même sans pli", 2]] : []),
+    ...(settings.expansion ? [
+      ["eight", "8 de l'extension remporté", "+5 chacun · pari réussi", EXPANSION_COLOR_CARDS_MAX],
+      ["seven", "7 de l'extension remporté", "−5 chacun · même si le pari est raté", EXPANSION_COLOR_CARDS_MAX],
+      ["locker", "Léviathan détruit (Casier de Davy Jones)", "+20 chacun", LEVIATHANS_MAX],
+      ["second", "Second capturé par le Skull King ou une Sirène", "+30", 1],
+    ] : []),
   ];
   const needsTrick = (key) => key !== "loot";
   const toggles = [["b14n", "14 noir (Drapeau pirate)", "+20"], ["skc", "Skull King capturé par une Sirène", "+40"]];
@@ -1067,6 +1074,7 @@ function RoundSummary({ players, results, totals, seq, isRascal, last, onNext, o
           if (isRascal && e.cannon) parts.unshift("Boulet");
           if (x.bonus) parts.push(`bonus ${signed(x.bonus)}`);
           if (x.wager) parts.push(`Flambeur ${signed(x.wager)}`);
+          if (x.penalty) parts.push(`7 ${signed(x.penalty)}`);
           return (
             <motion.div key={p.id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.12 + i * 0.06 } }}
               className="flex items-center gap-2.5 rounded-[14px] border bg-[#0B1322] p-2.5" style={{ borderColor: x.hit ? "#1F6F66" : "#1E2A43" }}>
